@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decimal256 vs BigDecimal: benchmark</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#5a6580;--rule:rgba(45,49,66,.12);--accent:#bf4520;
+--sans:'Geist', system-ui, sans-serif;--serif:'Instrument Serif','Noto Serif','Times New Roman',serif;--mono:'Geist Mono', ui-monospace, Menlo, monospace}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);padding:3rem 1.5rem;line-height:1.55}
+main{max-width:1000px;margin:0 auto}
+h1{font-family:var(--serif);font-size:clamp(2rem,3vw + 1rem,2.75rem);font-weight:400;letter-spacing:-.02em;line-height:1.1;margin-bottom:.75rem}
+h2{font-size:1.25rem;font-weight:600;line-height:1.3;margin-bottom:.5rem}
+p,li{color:var(--muted);max-width:72ch}
+p strong,li strong{color:var(--ink);font-weight:600}
+section{margin-top:3.5rem}
+.diagram-container{overflow-x:auto;margin-top:1.25rem}
+svg{width:100%;min-width:1000px;display:block}
+.tbl{overflow-x:auto;margin-top:1.25rem}
+table{border-collapse:collapse;width:100%;font-size:.875rem;white-space:nowrap}
+th,td{padding:.5rem .75rem;border-bottom:1px solid var(--rule);text-align:right}
+th:first-child{text-align:left;padding-left:0}
+thead th{color:var(--muted);font-weight:500;vertical-align:bottom;white-space:normal}
+tbody th{font-weight:500}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td small{color:var(--soft);font-size:.75rem}
+.hit td,td.hit{color:var(--accent);font-weight:600}
+.group th{padding-top:1.25rem;color:var(--muted);font-weight:600}
+ul{padding-left:1.1rem;margin-top:.75rem} li{margin-bottom:.4rem}
+code,pre{font-family:var(--mono);font-size:.85em}
+pre{background:#fff;border:1px solid var(--rule);border-radius:6px;padding:1rem;margin-top:1rem;overflow-x:auto;color:var(--ink)}
+@media print{.diagram-container,.tbl{overflow-x:visible}svg{min-width:0}}
+</style>
+</head>
+<body><main>
+<h1>Decimal256 vs BigDecimal</h1>
+<p>Xử lý 20 triệu giao dịch với số khoảng 30 chữ số, BigDecimal cấp phát <strong>34,2 GB</strong> và gây <strong>214 lần GC</strong>. Decimal256 tái sử dụng object cấp phát <strong>0 byte</strong>, không gây GC lần nào và nhanh hơn <strong>3,8 lần</strong>.</p>
+
+<section>
+<h2>Heap có tăng không?</h2>
+<p>Với Decimal256 tái sử dụng object thì không. BigDecimal cũng không rò rỉ bộ nhớ, nhưng liên tục lấp đầy vùng nhớ trẻ rồi chờ GC dọn. Hình dưới là 1 triệu giao dịch đầu, bộ số lớn, heap cố định 256 MB.</p>
+<div class="diagram-container"><svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="heap-over-time-title heap-over-time-desc">
+<title id="heap-over-time-title">Heap đang dùng theo số giao dịch</title>
+<desc id="heap-over-time-desc">Heap của BigDecimal tăng rồi được GC dọn lặp đi lặp lại giữa vài MB và khoảng 160 MB, còn Decimal256 tái sử dụng object đứng yên ở 2,3 MB.</desc>
+<rect width="1000" height="500" fill="#f5f5f5"/>
+<text x="72" y="424.0" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">0</text>
+<line x1="80" y1="325.0" x2="960" y2="325.0" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="72" y="329.0" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">50</text>
+<line x1="80" y1="230.0" x2="960" y2="230.0" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="72" y="234.0" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">100</text>
+<line x1="80" y1="135.0" x2="960" y2="135.0" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="72" y="139.0" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">150</text>
+<line x1="80" y1="40.0" x2="960" y2="40.0" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="72" y="44.0" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">200</text>
+<line x1="80" y1="40" x2="80" y2="420" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+<line x1="80" y1="420" x2="960" y2="420" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+<text x="80" y="28" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">MB HEAP ĐANG DÙNG</text>
+<text x="80.0" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">0</text>
+<text x="256.0" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">200k</text>
+<text x="432.0" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">400k</text>
+<text x="608.0" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">600k</text>
+<text x="784.0" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">800k</text>
+<text x="960.0" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">1 triệu</text>
+<text x="960" y="456" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="end">giao dịch đã xử lý</text>
+<polyline points="84.4,399.5 88.8,383.6 93.2,367.6 97.6,352.7 102.0,336.7 106.4,320.8 110.8,304.9 115.2,289.9 119.6,274.0 124.0,258.0 128.4,242.1 132.8,226.2 137.2,210.2 141.6,195.3 146.0,179.3 150.4,163.4 154.8,148.5 159.2,132.5 163.6,116.6 168.0,406.4 172.4,390.5 176.8,373.5 181.2,357.6 185.6,341.7 190.0,325.7 194.4,310.8 198.8,294.8 203.2,278.9 207.6,264.0 212.0,248.0 216.4,232.1 220.8,217.1 225.2,201.2 229.6,185.3 234.0,170.3 238.4,154.4 242.8,138.4 247.2,123.5 251.6,410.4 256.0,394.5 260.4,378.5 264.8,362.6 269.2,346.6 273.6,330.7 278.0,314.8 282.4,298.8 286.8,282.9 291.2,266.9 295.6,251.0 300.0,235.1 304.4,219.1 308.8,203.2 313.2,188.2 317.6,172.3 322.0,156.4 326.4,141.4 330.8,125.5 335.2,412.4 339.6,397.4 344.0,381.5 348.4,365.6 352.8,350.6 357.2,334.7 361.6,318.7 366.0,303.8 370.4,287.9 374.8,271.9 379.2,257.0 383.6,241.0 388.0,225.1 392.4,210.2 396.8,194.2 401.2,178.3 405.6,163.3 410.0,147.4 414.4,131.5 418.8,116.5 423.2,403.4 427.6,387.5 432.0,372.5 436.4,356.6 440.8,340.7 445.2,324.7 449.6,308.8 454.0,292.8 458.4,275.9 462.8,260.0 467.2,244.0 471.6,228.1 476.0,212.1 480.4,196.2 484.8,180.3 489.2,164.3 493.6,148.4 498.0,132.5 502.4,116.5 506.8,403.4 511.2,387.5 515.6,371.5 520.0,355.6 524.4,339.7 528.8,323.7 533.2,308.8 537.6,292.8 542.0,276.9 546.4,262.0 550.8,246.0 555.2,230.1 559.6,215.1 564.0,199.2 568.4,183.3 572.8,168.3 577.2,152.4 581.6,136.4 586.0,121.5 590.4,408.4 594.8,392.4 599.2,377.5 603.6,361.6 608.0,345.6 612.4,330.7 616.8,314.8 621.2,298.8 625.6,283.9 630.0,267.9 634.4,252.0 638.8,237.1 643.2,221.1 647.6,205.2 652.0,190.2 656.4,174.3 660.8,158.4 665.2,142.4 669.6,127.5 674.0,414.4 678.4,398.4 682.8,383.5 687.2,367.6 691.6,351.6 696.0,336.7 700.4,320.7 704.8,304.8 709.2,289.9 713.6,273.9 718.0,258.0 722.4,243.0 726.8,227.1 731.2,211.2 735.6,196.2 740.0,180.3 744.4,164.3 748.8,149.4 753.2,133.5 757.6,117.5 762.0,405.4 766.4,389.5 770.8,373.5 775.2,358.6 779.6,342.7 784.0,326.7 788.4,311.8 792.8,295.8 797.2,279.9 801.6,264.0 806.0,247.0 810.4,231.1 814.8,215.1 819.2,199.2 823.6,183.3 828.0,167.3 832.4,151.4 836.8,135.5 841.2,119.5 845.6,406.4 850.0,390.5 854.4,374.5 858.8,358.6 863.2,342.6 867.6,326.7 872.0,310.8 876.4,294.8 880.8,278.9 885.2,263.0 889.6,246.0 894.0,230.1 898.4,214.1 902.8,198.2 907.2,182.3 911.6,166.3 916.0,150.4 920.4,134.5 924.8,118.5 929.2,405.4 933.6,389.5 938.0,373.5 942.4,357.6 946.8,341.6 951.2,325.7 955.6,309.8 960.0,293.8" fill="none" stroke="#7c8f6f" stroke-width="1.4" stroke-linejoin="round"/>
+<polyline points="84.4,413.7 88.8,410.7 93.2,408.7 97.6,406.7 102.0,403.7 106.4,401.7 110.8,399.7 115.2,397.7 119.6,394.7 124.0,392.8 128.4,390.8 132.8,387.8 137.2,385.8 141.6,383.8 146.0,380.8 150.4,378.8 154.8,376.8 159.2,374.8 163.6,371.8 168.0,369.8 172.4,367.9 176.8,364.9 181.2,362.9 185.6,360.9 190.0,358.9 194.4,355.9 198.8,353.9 203.2,351.9 207.6,348.9 212.0,346.9 216.4,344.9 220.8,342.0 225.2,340.0 229.6,338.0 234.0,336.0 238.4,333.0 242.8,331.0 247.2,329.0 251.6,326.0 256.0,324.0 260.4,322.0 264.8,320.0 269.2,317.0 273.6,315.1 278.0,313.1 282.4,310.1 286.8,308.1 291.2,306.1 295.6,303.1 300.0,301.1 304.4,299.1 308.8,297.1 313.2,294.1 317.6,292.1 322.0,290.2 326.4,287.2 330.8,285.2 335.2,283.2 339.6,281.2 344.0,278.2 348.4,276.2 352.8,274.2 357.2,271.2 361.6,269.2 366.0,267.2 370.4,265.2 374.8,262.3 379.2,260.3 383.6,258.3 388.0,255.3 392.4,253.3 396.8,251.3 401.2,248.3 405.6,246.3 410.0,244.3 414.4,242.3 418.8,239.3 423.2,237.4 427.6,235.4 432.0,232.4 436.4,230.4 440.8,228.4 445.2,226.4 449.6,223.4 454.0,221.4 458.4,219.4 462.8,216.4 467.2,214.4 471.6,212.5 476.0,209.5 480.4,207.5 484.8,205.5 489.2,203.5 493.6,200.5 498.0,198.5 502.4,196.5 506.8,193.5 511.2,191.5 515.6,189.5 520.0,187.5 524.4,184.6 528.8,182.6 533.2,180.6 537.6,177.6 542.0,175.6 546.4,173.6 550.8,170.6 555.2,168.6 559.6,166.6 564.0,164.6 568.4,161.6 572.8,159.7 577.2,157.7 581.6,154.7 586.0,152.7 590.4,150.7 594.8,148.7 599.2,145.7 603.6,143.7 608.0,141.7 612.4,138.7 616.8,136.7 621.2,134.8 625.6,131.8 630.0,129.8 634.4,127.8 638.8,125.8 643.2,122.8 647.6,120.8 652.0,118.8 656.4,115.8 660.8,113.8 665.2,111.8 669.6,414.5 674.0,411.5 678.4,409.5 682.8,407.5 687.2,404.5 691.6,402.5 696.0,400.5 700.4,398.5 704.8,395.5 709.2,393.6 713.6,391.6 718.0,388.6 722.4,386.6 726.8,384.6 731.2,381.6 735.6,379.6 740.0,377.6 744.4,375.6 748.8,372.6 753.2,370.6 757.6,368.6 762.0,365.7 766.4,363.7 770.8,361.7 775.2,359.7 779.6,356.7 784.0,354.7 788.4,352.7 792.8,349.7 797.2,347.7 801.6,345.7 806.0,342.7 810.4,340.8 814.8,338.8 819.2,336.8 823.6,333.8 828.0,331.8 832.4,329.8 836.8,326.8 841.2,324.8 845.6,322.8 850.0,320.8 854.4,317.8 858.8,315.9 863.2,313.9 867.6,310.9 872.0,308.9 876.4,306.9 880.8,303.9 885.2,301.9 889.6,299.9 894.0,297.9 898.4,294.9 902.8,292.9 907.2,290.9 911.6,288.0 916.0,286.0 920.4,284.0 924.8,282.0 929.2,279.0 933.6,277.0 938.0,275.0 942.4,272.0 946.8,270.0 951.2,268.0 955.6,265.0 960.0,263.1" fill="none" stroke="#5e7a9b" stroke-width="1.4" stroke-linejoin="round"/>
+<polyline points="84.4,415.7 88.8,415.7 93.2,415.7 97.6,415.7 102.0,415.7 106.4,415.7 110.8,415.7 115.2,415.7 119.6,415.7 124.0,415.7 128.4,415.7 132.8,415.7 137.2,415.7 141.6,415.7 146.0,415.7 150.4,415.7 154.8,415.7 159.2,415.7 163.6,415.7 168.0,415.7 172.4,415.7 176.8,415.7 181.2,415.7 185.6,415.7 190.0,415.7 194.4,415.7 198.8,415.7 203.2,415.7 207.6,415.7 212.0,415.7 216.4,415.7 220.8,415.7 225.2,415.7 229.6,415.7 234.0,415.7 238.4,415.7 242.8,415.7 247.2,415.7 251.6,415.7 256.0,415.7 260.4,415.7 264.8,415.7 269.2,415.7 273.6,415.7 278.0,415.7 282.4,415.7 286.8,415.7 291.2,415.7 295.6,415.7 300.0,415.7 304.4,415.7 308.8,415.7 313.2,415.7 317.6,415.7 322.0,415.7 326.4,415.7 330.8,415.7 335.2,415.7 339.6,415.7 344.0,415.7 348.4,415.7 352.8,415.7 357.2,415.7 361.6,415.7 366.0,415.7 370.4,415.7 374.8,415.7 379.2,415.7 383.6,415.7 388.0,415.7 392.4,415.7 396.8,415.7 401.2,415.7 405.6,415.7 410.0,415.7 414.4,415.7 418.8,415.7 423.2,415.7 427.6,415.7 432.0,415.7 436.4,415.7 440.8,415.7 445.2,415.7 449.6,415.7 454.0,415.7 458.4,415.7 462.8,415.7 467.2,415.7 471.6,415.7 476.0,415.7 480.4,415.7 484.8,415.7 489.2,415.7 493.6,415.7 498.0,415.7 502.4,415.7 506.8,415.7 511.2,415.7 515.6,415.7 520.0,415.7 524.4,415.7 528.8,415.7 533.2,415.7 537.6,415.7 542.0,415.7 546.4,415.7 550.8,415.7 555.2,415.7 559.6,415.7 564.0,415.7 568.4,415.7 572.8,415.7 577.2,415.7 581.6,415.7 586.0,415.7 590.4,415.7 594.8,415.7 599.2,415.7 603.6,415.7 608.0,415.7 612.4,415.7 616.8,415.7 621.2,415.7 625.6,415.7 630.0,415.7 634.4,415.7 638.8,415.7 643.2,415.7 647.6,415.7 652.0,415.7 656.4,415.7 660.8,415.7 665.2,415.7 669.6,415.7 674.0,415.7 678.4,415.7 682.8,415.7 687.2,415.7 691.6,415.7 696.0,415.7 700.4,415.7 704.8,415.7 709.2,415.7 713.6,415.7 718.0,415.7 722.4,415.7 726.8,415.7 731.2,415.7 735.6,415.7 740.0,415.7 744.4,415.7 748.8,415.7 753.2,415.7 757.6,415.7 762.0,415.7 766.4,415.7 770.8,415.7 775.2,415.7 779.6,415.7 784.0,415.7 788.4,415.7 792.8,415.7 797.2,415.7 801.6,415.7 806.0,415.7 810.4,415.7 814.8,415.7 819.2,415.7 823.6,415.7 828.0,415.7 832.4,415.7 836.8,415.7 841.2,415.7 845.6,415.7 850.0,415.7 854.4,415.7 858.8,415.7 863.2,415.7 867.6,415.7 872.0,415.7 876.4,415.7 880.8,415.7 885.2,415.7 889.6,415.7 894.0,415.7 898.4,415.7 902.8,415.7 907.2,415.7 911.6,415.7 916.0,415.7 920.4,415.7 924.8,415.7 929.2,415.7 933.6,415.7 938.0,415.7 942.4,415.7 946.8,415.7 951.2,415.7 955.6,415.7 960.0,415.7" fill="none" stroke="#bf4520" stroke-width="2.4" stroke-linejoin="round"/>
+<line x1="40" y1="466" x2="960" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+<rect x="80" y="480" width="16" height="8" fill="#7c8f6f"/>
+<text x="104" y="489" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">BigDecimal</text>
+<rect x="210" y="480" width="16" height="8" fill="#5e7a9b"/>
+<text x="234" y="489" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Decimal256, tạo object mới mỗi phép tính</text>
+<rect x="530" y="480" width="16" height="8" fill="#bf4520"/>
+<text x="554" y="489" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Decimal256, tái sử dụng object: 2,3 MB, đi ngang</text>
+</svg></div>
+<div class="tbl"><table>
+<thead><tr><th>20 triệu giao dịch, 6 phép tính mỗi giao dịch</th><th>ns / giao dịch</th><th>B / giao dịch</th><th>Tổng cấp phát (GB)</th><th>Số lần GC</th><th>Heap cao nhất (MB)</th><th>B / giá trị khi lưu giữ</th></tr></thead>
+<tbody><tr class="group"><th colspan="7" scope="rowgroup">Số nhỏ, scale 8 (ví dụ 12345,67)</th></tr><tr><th scope="row">BigDecimal</th><td>146,6</td><td>636</td><td>12,7</td><td>80</td><td>161,2</td><td>44</td></tr><tr class="hit"><th scope="row">Decimal256, tái sử dụng</th><td>98,4</td><td>0</td><td>0,0</td><td>0</td><td>2,3</td><td>52</td></tr><tr><th scope="row">Decimal256, tạo mới</th><td>105,9</td><td>288</td><td>5,8</td><td>36</td><td>161,2</td><td>52</td></tr><tr class="group"><th colspan="7" scope="rowgroup">Số lớn, scale 18 (ví dụ 98765432109,123456789012345678)</th></tr><tr><th scope="row">BigDecimal</th><td>622,4</td><td>1.708</td><td>34,2</td><td>214</td><td>161,3</td><td>116</td></tr><tr class="hit"><th scope="row">Decimal256, tái sử dụng</th><td>164,8</td><td>0</td><td>0,0</td><td>0</td><td>2,3</td><td>52</td></tr><tr><th scope="row">Decimal256, tạo mới</th><td>175,7</td><td>240</td><td>4,8</td><td>30</td><td>162,2</td><td>52</td></tr></tbody></table></div>
+<p style="margin-top:1rem">Mỗi dòng chạy trong một JVM riêng, và cả ba cách cho cùng số dư cuối. Cột cuối đo khi giữ 1 triệu giá trị trong mảng: với số nhỏ, Decimal256 <strong>tốn bộ nhớ hơn</strong> BigDecimal.</p>
+</section>
+
+<section>
+<h2>Số lớn: Decimal256 nhanh hơn ở mọi phép tính</h2>
+<p>Số tới 30 chữ số, scale 18. BigDecimal phải chuyển sang BigInteger.</p>
+<div class="diagram-container"><svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ops-large-title ops-large-desc">
+<title id="ops-large-title">Thời gian mỗi phép tính, số lớn</title>
+<desc id="ops-large-desc">Với số khoảng 30 chữ số, Decimal256 nhanh hơn BigDecimal ở cả năm phép tính.</desc>
+<rect width="1000" height="500" fill="#f5f5f5"/>
+<line x1="200" y1="40" x2="200" y2="420" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+<text x="200" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">0</text>
+<line x1="327" y1="56" x2="327" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="327" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">50</text>
+<line x1="453" y1="56" x2="453" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="453" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">100</text>
+<line x1="580" y1="56" x2="580" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="580" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">150</text>
+<line x1="707" y1="56" x2="707" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="707" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">200</text>
+<line x1="833" y1="56" x2="833" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="833" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">250</text>
+<line x1="960" y1="56" x2="960" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="960" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">300</text>
+<text x="580" y="456" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">ns mỗi phép tính, càng thấp càng tốt</text>
+<text x="188" y="100" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Chia</text>
+<line x1="691" y1="96" x2="290" y2="96" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="691" cy="96" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="290" cy="96" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="278" y="100" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">35,6</text>
+<text x="703" y="100" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">193,8</text>
+<text x="188" y="164" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Nhân</text>
+<line x1="674" y1="160" x2="279" y2="160" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="674" cy="160" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="279" cy="160" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="267" y="164" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">31,3</text>
+<text x="686" y="164" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">187,2</text>
+<text x="188" y="228" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">In ra chuỗi</text>
+<line x1="916" y1="224" x2="561" y2="224" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="916" cy="224" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="561" cy="224" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="549" y="228" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">142,5</text>
+<text x="928" y="228" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">282,8</text>
+<text x="188" y="292" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Đọc từ chuỗi</text>
+<line x1="651" y1="288" x2="393" y2="288" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="651" cy="288" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="393" cy="288" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="381" y="292" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">76,0</text>
+<text x="663" y="292" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">177,9</text>
+<text x="188" y="356" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Cộng</text>
+<line x1="263" y1="352" x2="213" y2="352" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="263" cy="352" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="213" cy="352" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="213" y="340" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">5,1</text>
+<text x="275" y="356" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">25,0</text>
+<line x1="40" y1="466" x2="960" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+<circle cx="206" cy="484" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<text x="220" y="488" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">BigDecimal</text>
+<circle cx="326" cy="484" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="340" y="488" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Decimal256</text>
+<text x="960" y="488" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Xếp theo chênh lệch tuyệt đối ở bộ số lớn</text>
+</svg></div>
+</section>
+
+<section>
+<h2>Số nhỏ: chỉ phép nhân nhanh hơn rõ rệt</h2>
+<p>Số tới 13 chữ số, scale 8. Đây là trường hợp tốt nhất của BigDecimal vì giá trị nằm gọn trong một <code>long</code>. Decimal256 chậm hơn khi cộng (khoảng 1 ns) và khi in chuỗi. Ở phép chia, chênh lệch nằm trong sai số.</p>
+<div class="diagram-container"><svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ops-small-title ops-small-desc">
+<title id="ops-small-title">Thời gian mỗi phép tính, số nhỏ</title>
+<desc id="ops-small-desc">Với số vừa một long, Decimal256 nhanh hơn rõ ở phép nhân, ngang ở phép đọc chuỗi và chậm hơn chút ở cộng, chia, in chuỗi.</desc>
+<rect width="1000" height="500" fill="#f5f5f5"/>
+<line x1="200" y1="40" x2="200" y2="420" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+<text x="200" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">0</text>
+<line x1="295" y1="56" x2="295" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="295" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">10</text>
+<line x1="390" y1="56" x2="390" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="390" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">20</text>
+<line x1="485" y1="56" x2="485" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="485" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">30</text>
+<line x1="580" y1="56" x2="580" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="580" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">40</text>
+<line x1="675" y1="56" x2="675" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="675" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">50</text>
+<line x1="770" y1="56" x2="770" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="770" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">60</text>
+<line x1="865" y1="56" x2="865" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="865" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">70</text>
+<line x1="960" y1="56" x2="960" y2="408" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<text x="960" y="440" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="middle">80</text>
+<text x="580" y="456" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">ns mỗi phép tính, càng thấp càng tốt</text>
+<text x="188" y="100" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Chia</text>
+<line x1="381" y1="96" x2="418" y2="96" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="381" cy="96" r="4" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="418" cy="96" r="4" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="369" y="100" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">19,0</text>
+<text x="430" y="100" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">23,0</text>
+<text x="188" y="164" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Nhân</text>
+<line x1="802" y1="160" x2="368" y2="160" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="802" cy="160" r="4" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="368" cy="160" r="4" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="356" y="164" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">17,7</text>
+<text x="814" y="164" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">63,4</text>
+<text x="188" y="228" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">In ra chuỗi</text>
+<line x1="718" y1="224" x2="850" y2="224" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="718" cy="224" r="4" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="850" cy="224" r="4" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="706" y="228" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">54,5</text>
+<text x="862" y="228" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">68,4</text>
+<text x="188" y="292" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Đọc từ chuỗi</text>
+<line x1="632" y1="288" x2="613" y2="288" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="632" cy="288" r="4" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="613" cy="288" r="4" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="601" y="292" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">43,5</text>
+<text x="644" y="292" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">45,5</text>
+<text x="188" y="356" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Cộng</text>
+<line x1="242" y1="352" x2="254" y2="352" stroke="rgba(45,49,66,0.55)" stroke-width="1"/>
+<circle cx="242" cy="352" r="4" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<circle cx="254" cy="352" r="4" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="230" y="356" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="end">4,4</text>
+<text x="266" y="356" fill="#bf4520" font-size="12" font-weight="400" font-family="'Geist Mono', ui-monospace, Menlo, monospace" text-anchor="start">5,6</text>
+<line x1="40" y1="466" x2="960" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+<circle cx="206" cy="484" r="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+<text x="220" y="488" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">BigDecimal</text>
+<circle cx="326" cy="484" r="6" fill="#bf4520" stroke="#2d3142" stroke-width="1"/>
+<text x="340" y="488" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Decimal256</text>
+<text x="960" y="488" fill="#4f5d75" font-size="11" font-weight="400" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Xếp theo chênh lệch tuyệt đối ở bộ số lớn</text>
+</svg></div>
+</section>
+
+<section>
+<h2>Số liệu từng phép tính</h2>
+<div class="tbl"><table>
+<thead><tr><th></th><th>BigDecimal (ns)</th><th>Decimal256 (ns)</th><th>BigDecimal (B)</th><th>Decimal256 (B)</th></tr></thead>
+<tbody><tr class="group"><th colspan="5" scope="rowgroup">Số lớn</th></tr><tr><th scope="row">Chia</th><td>193,8 <small>± 53,57</small></td><td>35,6 <small>± 3,16</small></td><td>409</td><td class="hit">0</td></tr><tr><th scope="row">Nhân</th><td>187,2 <small>± 0,82</small></td><td>31,3 <small>± 0,17</small></td><td>465</td><td class="hit">0</td></tr><tr><th scope="row">In ra chuỗi</th><td>282,8 <small>± 8,63</small></td><td>142,5 <small>± 1,53</small></td><td>890</td><td class="hit">0</td></tr><tr><th scope="row">Đọc từ chuỗi</th><td>177,9 <small>± 5,44</small></td><td>76,0 <small>± 0,51</small></td><td>277</td><td class="hit">0</td></tr><tr><th scope="row">Cộng</th><td>25,0 <small>± 1,26</small></td><td>5,1 <small>± 0,04</small></td><td>116</td><td class="hit">0</td></tr>
+<tr class="group"><th colspan="5" scope="rowgroup">Số nhỏ</th></tr><tr><th scope="row">Chia</th><td>19,0 <small>± 2,01</small></td><td>23,0 <small>± 3,36</small></td><td>40</td><td class="hit">0</td></tr><tr><th scope="row">Nhân</th><td>63,4 <small>± 0,46</small></td><td>17,7 <small>± 0,15</small></td><td>264</td><td class="hit">0</td></tr><tr><th scope="row">In ra chuỗi</th><td>54,5 <small>± 12,01</small></td><td>68,4 <small>± 0,54</small></td><td>160</td><td class="hit">0</td></tr><tr><th scope="row">Đọc từ chuỗi</th><td>45,5 <small>± 1,72</small></td><td>43,5 <small>± 0,56</small></td><td>88</td><td class="hit">0</td></tr><tr><th scope="row">Cộng</th><td>4,4 <small>± 1,06</small></td><td>5,6 <small>± 0,05</small></td><td>40</td><td class="hit">0</td></tr></tbody></table></div>
+<p style="margin-top:1rem">Sai số là khoảng tin cậy 99,9% của JMH. Phép chia số lớn của BigDecimal dao động mạnh, nên chỉ xem tỉ lệ ở đó là ước lượng.</p>
+</section>
+
+<section>
+<h2>Cách đo</h2>
+<ul>
+<li>Apple M4, macOS, GraalVM CE 25.0.1 với Graal JIT. JMH 1.37: 2 fork, mỗi fork 4 vòng làm nóng và 5 vòng đo, mỗi vòng 1 giây.</li>
+<li>Nhân và chia đều làm tròn HALF_EVEN về scale của bộ số. Mỗi giao dịch gồm: giá × khối lượng, tính phí, cộng và trừ số dư, cộng khối lượng, chia giá trung bình.</li>
+<li>Heap được lấy mẫu sau mỗi 5.000 giao dịch. JVM báo theo vùng nhớ nên số liệu có sai lệch cỡ 1 MB.</li>
+</ul>
+<pre>mvn test-compile exec:exec@heap   # kịch bản heap và GC
+mvn test-compile exec:exec@jmh    # từng phép tính, khoảng 6 phút</pre>
+</section>
+</main></body></html>
